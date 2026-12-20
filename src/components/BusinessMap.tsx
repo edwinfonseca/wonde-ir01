@@ -4,15 +4,29 @@ import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { Business } from '../data/businesses';
 
+interface Location {
+  latitude: number;
+  longitude: number;
+}
+
 interface BusinessMapProps {
   businesses: Business[];
   onBusinessPress?: (business: Business) => void;
+
+  // Propiedades para seleccionar una ubicación
+  selectable?: boolean;
+  selectedLocation?: Location | null;
+  onLocationSelect?: (location: Location) => void;
 }
 
 export default function BusinessMap({
   businesses,
   onBusinessPress,
+  selectable = false,
+  selectedLocation = null,
+  onLocationSelect,
 }: BusinessMapProps) {
+
   const markers = JSON.stringify(
     businesses.map((business) => ({
       id: business.id,
@@ -24,16 +38,21 @@ export default function BusinessMap({
     }))
   );
 
+  const initialLocation = JSON.stringify(selectedLocation);
+
   const mapHTML = `
     <!DOCTYPE html>
     <html>
     <head>
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
       <link
         rel="stylesheet"
         href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       />
+
       <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
       <style>
         html, body, #map {
           height: 100%;
@@ -41,7 +60,8 @@ export default function BusinessMap({
           margin: 0;
           padding: 0;
         }
-          .business-marker {
+
+        .business-marker {
           background: transparent;
           border: none;
         }
@@ -58,13 +78,23 @@ export default function BusinessMap({
           font-size: 23px;
           box-shadow: 0 2px 6px rgba(0,0,0,0.25);
         }
+
+        .location-marker {
+          background: transparent;
+          border: none;
+          font-size: 36px;
+          text-align: center;
+        }
       </style>
     </head>
+
     <body>
       <div id="map"></div>
 
       <script>
         const businesses = ${markers};
+        const selectable = ${selectable};
+        const initialLocation = ${initialLocation};
 
         const map = L.map('map');
 
@@ -78,6 +108,7 @@ export default function BusinessMap({
 
         const markerPoints = [];
 
+        // Marcadores de negocios existentes
         businesses.forEach((business) => {
           const position = [
             business.latitude,
@@ -104,17 +135,90 @@ export default function BusinessMap({
           );
 
           marker.on('click', function () {
-            window.ReactNativeWebView.postMessage(business.id);
+            window.ReactNativeWebView.postMessage(
+              JSON.stringify({
+                type: 'business',
+                id: business.id
+              })
+            );
           });
         });
 
-        if (markerPoints.length > 0) {
-          map.fitBounds(markerPoints, {
-            padding: [30, 30],
-            maxZoom: 16
+        // Marcador de ubicación seleccionada
+        let locationMarker = null;
+
+        const locationIcon = L.divIcon({
+          className: 'location-marker',
+          html: '📍',
+          iconSize: [40, 40],
+          iconAnchor: [20, 36],
+        });
+
+        function updateLocation(latitude, longitude) {
+          const position = [latitude, longitude];
+
+          if (locationMarker) {
+            locationMarker.setLatLng(position);
+          } else {
+            locationMarker = L.marker(position, {
+              icon: locationIcon,
+              draggable: true,
+            }).addTo(map);
+
+            locationMarker.on('dragend', function () {
+              const position = locationMarker.getLatLng();
+
+              sendLocation(position.lat, position.lng);
+            });
+          }
+
+          sendLocation(latitude, longitude);
+        }
+
+        function sendLocation(latitude, longitude) {
+          window.ReactNativeWebView.postMessage(
+            JSON.stringify({
+              type: 'location',
+              latitude: latitude,
+              longitude: longitude
+            })
+          );
+        }
+
+        // Si ya existe una ubicación seleccionada,
+        // mostrarla al abrir el mapa
+        if (selectable) {
+          if (initialLocation) {
+            map.setView(
+              [initialLocation.latitude, initialLocation.longitude],
+              16
+            );
+
+            updateLocation(
+              initialLocation.latitude,
+              initialLocation.longitude
+            );
+          } else {
+            map.setView([5.778, -73.117], 14);
+          }
+
+          // Seleccionar ubicación tocando el mapa
+          map.on('click', function (event) {
+            updateLocation(
+              event.latlng.lat,
+              event.latlng.lng
+            );
           });
+
         } else {
-          map.setView([5.778, -73.117], 14);
+          if (markerPoints.length > 0) {
+            map.fitBounds(markerPoints, {
+              padding: [30, 30],
+              maxZoom: 16
+            });
+          } else {
+            map.setView([5.778, -73.117], 14);
+          }
         }
       </script>
     </body>
@@ -124,21 +228,36 @@ export default function BusinessMap({
   return (
     <View style={styles.container}>
       <WebView
-        source={{ html: mapHTML }}
+        source={{ html: mapHTML, baseUrl: 'https://tu-dominio.com' }}
+        nestedScrollEnabled
         style={styles.map}
         originWhitelist={['*']}
         javaScriptEnabled={true}
         domStorageEnabled={true}
         userAgent="LaCuadra/1.0 (aplicacion de directorio comunitario)"
+
         onMessage={(event) => {
-          const businessId = event.nativeEvent.data;
+          try {
+            const data = JSON.parse(event.nativeEvent.data);
 
-          const selectedBusiness = businesses.find(
-            (business) => business.id === businessId
-          );
+            if (data.type === 'business') {
+              const selectedBusiness = businesses.find(
+                (business) => business.id === data.id
+              );
 
-          if (selectedBusiness && onBusinessPress) {
-            onBusinessPress(selectedBusiness);
+              if (selectedBusiness && onBusinessPress) {
+                onBusinessPress(selectedBusiness);
+              }
+            }
+
+            if (data.type === 'location' && onLocationSelect) {
+              onLocationSelect({
+                latitude: data.latitude,
+                longitude: data.longitude,
+              });
+            }
+          } catch (error) {
+            console.log('Error al recibir datos del mapa:', error);
           }
         }}
       />

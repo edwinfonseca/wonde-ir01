@@ -1,5 +1,9 @@
 
-import React, { useMemo, useState } from 'react';
+import React, {
+    useCallback,
+    useMemo,
+    useState
+} from 'react';
 import {
     View,
     Text,
@@ -12,11 +16,14 @@ import {
 import SearchBar from '../components/SearchBar';
 import CategoryList from '../components/CategoryList';
 import BusinessCard from '../components/BusinessCard';
-import businesses from '../data/businesses';
+import businesses, { type Business } from '../data/businesses';
 import colors from '../constants/colors';
 
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
+
+import { useFocusEffect } from '@react-navigation/native';
+import { getBusinesses } from '../services/businessStorage';
 
 import BusinessMap from '../components/BusinessMap';
 
@@ -24,9 +31,35 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 export default function HomeScreen({ navigation }: Props) {
     const [search, setSearch] = useState('');
     const [category, setCategory] = useState('Todos');
+    const [allBusinesses, setAllBusinesses] = useState<Business[]>(businesses);
+
+
+    useFocusEffect(
+        useCallback(() => {
+            let isActive = true;
+
+            const loadBusinesses = async () => {
+                const savedBusinesses = await getBusinesses();
+
+                if (isActive) {
+                    setAllBusinesses([
+                        ...businesses,
+                        ...savedBusinesses,
+                    ]);
+                }
+            };
+
+            loadBusinesses();
+
+            return () => {
+                isActive = false;
+            };
+        }, [])
+    );
+
 
     const filteredBusinesses = useMemo(() => {
-        return businesses.filter((business) => {
+        return allBusinesses.filter((business) => {
             const matchesCategory =
                 category === 'Todos' || business.category === category;
 
@@ -39,7 +72,7 @@ export default function HomeScreen({ navigation }: Props) {
 
             return matchesCategory && matchesSearch;
         });
-    }, [search, category]);
+    }, [allBusinesses, search, category]);
 
     return (
         <View style={styles.container}>
@@ -51,7 +84,7 @@ export default function HomeScreen({ navigation }: Props) {
             <ScrollView showsVerticalScrollIndicator={false}>
                 <View style={styles.header}>
                     <View>
-                        <Text style={styles.logo}>LA CUADRA 🏘️</Text>
+                        <Text style={styles.logo}>WONDE IR 🏘️</Text>
                         <Text style={styles.subtitle}>
                             Lo bueno está cerca de ti
                         </Text>
@@ -139,7 +172,7 @@ export default function HomeScreen({ navigation }: Props) {
                 </View>
 
                 <Text style={styles.footer}>
-                    LA CUADRA · Apoyando lo nuestro ❤️
+                    Wonde Ir · Apoyando lo nuestro ❤️
                 </Text>
             </ScrollView>
         </View>

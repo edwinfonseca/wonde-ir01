@@ -1,5 +1,11 @@
 
+export type SubscriptionStatus =
+    | 'active'
+    | 'expired'
+    | 'suspended';
+
 export interface Business {
+    // Información del negocio
     id: string;
     name: string;
     category: string;
@@ -9,6 +15,18 @@ export interface Business {
     emoji: string;
     latitude: number;
     longitude: number;
+    images?: string[];
+
+    // Relación con el propietario
+    ownerId?: string;
+
+    // Información de la suscripción
+    subscriptionStatus?: SubscriptionStatus;
+    subscriptionExpiresAt?: string;
+    subscriptionPriceCOP?: number;
+
+    // Estado de publicación
+    isPublished?: boolean;
 }
 
 const businesses: Business[] = [

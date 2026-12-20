@@ -7,8 +7,10 @@ import {
     StyleSheet,
     TouchableOpacity,
     StatusBar,
+    Image,
 } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types/navigation';
 import BusinessMap from '../components/BusinessMap';
@@ -24,6 +26,7 @@ export default function BusinessDetailScreen({
     navigation,
 }: Props) {
     const { business } = route.params;
+    const insets = useSafeAreaInsets();
 
     return (
         <View style={styles.container}>
@@ -33,7 +36,7 @@ export default function BusinessDetailScreen({
             />
 
             <ScrollView showsVerticalScrollIndicator={false}>
-                <View style={styles.header}>
+                <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
                     <TouchableOpacity
                         style={styles.backButton}
                         onPress={() => navigation.goBack()}
@@ -44,9 +47,36 @@ export default function BusinessDetailScreen({
                     <Text style={styles.headerTitle}>Detalle del negocio</Text>
                 </View>
 
-                <View style={styles.cover}>
-                    <Text style={styles.coverEmoji}>{business.emoji}</Text>
-                </View>
+
+                {business.images && business.images.length > 0 ? (
+                    <View>
+                        <ScrollView
+                            horizontal
+                            pagingEnabled
+                            showsHorizontalScrollIndicator={false}
+                        >
+                            {business.images.map((uri, index) => (
+                                <Image
+                                    key={`${uri}-${index}`}
+                                    source={{ uri }}
+                                    style={styles.galleryImage}
+                                    resizeMode="cover"
+                                />
+                            ))}
+                        </ScrollView>
+
+                        <Text style={styles.photoCounter}>
+                            {business.images.length} fotografías
+                        </Text>
+                    </View>
+                ) : (
+                    <View style={styles.cover}>
+                        <Text style={styles.coverEmoji}>
+                            {business.emoji}
+                        </Text>
+                    </View>
+                )}
+
 
                 <View style={styles.content}>
                     <Text style={styles.category}>{business.category}</Text>
@@ -55,10 +85,13 @@ export default function BusinessDetailScreen({
 
                     <View style={styles.ratingContainer}>
                         <Text style={styles.rating}>
-                            ⭐ {business.rating}
+                            ⭐ {business.rating > 0 ? business.rating.toFixed(1) : 'Nuevo'}
                         </Text>
+
                         <Text style={styles.ratingLabel}>
-                            Calificación de referencia
+                            {business.rating > 0
+                                ? 'Calificación del negocio'
+                                : 'Todavía sin calificaciones'}
                         </Text>
                     </View>
 
@@ -263,5 +296,21 @@ const styles = StyleSheet.create({
         color: '#66552D',
         fontSize: 12,
         lineHeight: 19,
+    },
+    //styles for the image gallery
+    galleryImage: {
+        width: 350,
+        height: 220,
+        borderRadius: 18,
+        marginHorizontal: 5,
+        backgroundColor: '#EEEEEE',
+    },
+
+    photoCounter: {
+        color: colors.muted,
+        fontSize: 12,
+        textAlign: 'right',
+        marginTop: 8,
+        marginRight: 20,
     },
 });
